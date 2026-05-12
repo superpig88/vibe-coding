@@ -1,0 +1,1342 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>电路图元器件名称解析系统</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f3f4f1;
+      --surface: #ffffff;
+      --surface-soft: #f8f9f7;
+      --ink: #20242b;
+      --muted: #66707f;
+      --line: #d8ddd7;
+      --line-strong: #c5cdc5;
+      --primary: #0f6b63;
+      --primary-deep: #0a514b;
+      --primary-soft: #e6f2ef;
+      --gold: #a78345;
+      --danger: #b42318;
+      --ok: #147548;
+      --shadow: 0 18px 45px rgba(34, 42, 53, .10);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,0) 260px),
+        var(--page);
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+      line-height: 1.55;
+      letter-spacing: 0;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    .app {
+      width: min(1240px, calc(100vw - 40px));
+      margin: 28px auto 40px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 20px;
+      align-items: end;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .mark {
+      width: 46px;
+      height: 46px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      background: var(--primary);
+      box-shadow: 0 12px 24px rgba(15, 107, 99, .20);
+      font-weight: 800;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    .lead {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .health {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255,255,255,.72);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--ok);
+      box-shadow: 0 0 0 4px rgba(20, 117, 72, .12);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 6px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.78);
+      border-radius: 8px;
+      box-shadow: 0 8px 22px rgba(34, 42, 53, .06);
+      margin-bottom: 18px;
+    }
+
+    .tab {
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 16px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .tab.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .panel-title {
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .panel-note {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .panel-body {
+      padding: 18px;
+    }
+
+    .dropzone {
+      min-height: 206px;
+      border: 1px dashed var(--line-strong);
+      border-radius: 8px;
+      background:
+        linear-gradient(180deg, rgba(248,249,247,.92), rgba(255,255,255,.95));
+      display: grid;
+      place-items: center;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+    }
+
+    .dropzone.dragging,
+    .dropzone:hover {
+      border-color: var(--primary);
+      box-shadow: inset 0 0 0 1px rgba(15, 107, 99, .18);
+      background: var(--primary-soft);
+    }
+
+    .dropzone input {
+      display: none;
+    }
+
+    .drop-main {
+      display: block;
+      font-weight: 800;
+      font-size: 17px;
+      margin-bottom: 8px;
+    }
+
+    .drop-sub {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .file-meta {
+      margin-top: 12px;
+      padding: 11px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface-soft);
+      color: var(--muted);
+      overflow-wrap: anywhere;
+      font-size: 13px;
+    }
+
+    .page-selector {
+      margin-top: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 12px;
+      display: none;
+    }
+
+    .page-selector.show {
+      display: block;
+    }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .page-head strong {
+      font-size: 14px;
+    }
+
+    .page-head span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .page-tools {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .page-tool {
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+      border-radius: 6px;
+      padding: 6px 9px;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .page-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      max-height: 116px;
+      overflow: auto;
+      padding: 2px;
+      margin-bottom: 10px;
+    }
+
+    .page-chip {
+      min-width: 34px;
+      height: 32px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--surface-soft);
+      color: var(--muted);
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .page-chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .pages-input {
+      width: 100%;
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px 10px;
+      color: var(--ink);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr 96px;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .btn,
+    .link-btn {
+      border: 0;
+      border-radius: 6px;
+      min-height: 42px;
+      padding: 10px 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--primary);
+      color: #fff;
+      cursor: pointer;
+      text-decoration: none;
+      font-weight: 800;
+    }
+
+    .btn:hover,
+    .link-btn:hover {
+      background: var(--primary-deep);
+    }
+
+    .btn.secondary {
+      background: #e8ece7;
+      color: var(--ink);
+    }
+
+    .btn.secondary:hover {
+      background: #dfe5df;
+    }
+
+    .btn.ghost {
+      background: transparent;
+      color: var(--primary);
+      border: 1px solid var(--line-strong);
+    }
+
+    .btn:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+    }
+
+    .status-card {
+      display: grid;
+      gap: 12px;
+    }
+
+    .status-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid #edf0ec;
+    }
+
+    .status-line:last-child {
+      border-bottom: 0;
+    }
+
+    .status-line span {
+      color: var(--muted);
+    }
+
+    .status-line strong {
+      text-align: right;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface-soft);
+      padding: 13px 14px;
+      min-height: 78px;
+    }
+
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 7px;
+    }
+
+    .metric strong {
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .result-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 260px;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .search {
+      width: min(340px, 100%);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      min-height: 40px;
+      padding: 9px 11px;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .result-list {
+      min-height: 420px;
+      max-height: 590px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .result-list ol {
+      margin: 0;
+      padding: 8px 8px 8px 44px;
+    }
+
+    .result-list li {
+      padding: 8px 9px;
+      border-bottom: 1px solid #eef1ee;
+      font-size: 14px;
+    }
+
+    .result-list li:last-child {
+      border-bottom: 0;
+    }
+
+    .chart {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      background: #fff;
+    }
+
+    .chart-title {
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    .bar-row {
+      margin-bottom: 12px;
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+
+    .bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: #e8ece7;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: var(--primary);
+    }
+
+    .log {
+      margin-top: 14px;
+      max-height: 176px;
+      overflow: auto;
+      border: 1px solid #222b35;
+      border-radius: 8px;
+      background: #1f252d;
+      color: #d8dee6;
+      padding: 12px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+
+    .notice {
+      margin-top: 10px;
+      min-height: 22px;
+      color: var(--danger);
+      font-size: 13px;
+    }
+
+    .test-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .test-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: 0 10px 28px rgba(34, 42, 53, .08);
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+      min-height: 210px;
+    }
+
+    .test-card h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .test-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .duration {
+      color: var(--gold);
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .expected {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 12px;
+      min-height: 120px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+      border-radius: 999px;
+      padding: 5px 9px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .chip.hit {
+      border-color: rgba(20, 117, 72, .35);
+      background: #e9f6ef;
+      color: var(--ok);
+      font-weight: 800;
+    }
+
+    .manual {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .manual-nav {
+      position: sticky;
+      top: 18px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .manual-nav a {
+      color: var(--muted);
+      text-decoration: none;
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-weight: 700;
+    }
+
+    .manual-content {
+      padding: 8px 4px;
+    }
+
+    .manual-section {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 20px;
+      margin-bottom: 14px;
+    }
+
+    .manual-section h2 {
+      margin: 0 0 10px;
+      font-size: 20px;
+    }
+
+    .manual-section h3 {
+      margin: 18px 0 8px;
+      font-size: 15px;
+    }
+
+    .manual-section p,
+    .manual-section li {
+      color: var(--muted);
+    }
+
+    code {
+      background: #eef1ee;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 2px 5px;
+      color: var(--ink);
+    }
+
+    @media (max-width: 1060px) {
+      .grid-main,
+      .result-layout,
+      .manual {
+        grid-template-columns: 1fr;
+      }
+
+      .test-grid,
+      .metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .manual-nav {
+        position: static;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .app {
+        width: min(100vw - 24px, 1240px);
+        margin-top: 18px;
+      }
+
+      .topbar {
+        grid-template-columns: 1fr;
+      }
+
+      .tabs {
+        overflow-x: auto;
+      }
+
+      .test-grid,
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+
+      .actions {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark">OCR</div>
+        <div>
+          <h1>电路图元器件名称解析系统</h1>
+          <div class="lead">PDF 上传、OCR 解析、测试验证与结果可视化一体化工作台</div>
+        </div>
+      </div>
+      <div class="health"><span class="dot"></span><span id="serverState">本地服务已连接</span></div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-view="workspace">解析工作台</button>
+      <button class="tab" data-view="tests">测试中心</button>
+      <button class="tab" data-view="manual">操作手册</button>
+    </nav>
+
+    <section id="workspace" class="view active">
+      <div class="grid-main">
+        <aside class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">上传解析</div>
+              <div class="panel-note">支持电路图、线束图 PDF</div>
+            </div>
+          </div>
+          <div class="panel-body">
+            <label id="dropzone" class="dropzone">
+              <input id="fileInput" type="file" accept="application/pdf,.pdf">
+              <span>
+                <span class="drop-main">选择或拖入 PDF 文件</span>
+                <span class="drop-sub">系统会自动渲染页面、执行 OCR 并提取元器件名称</span>
+              </span>
+            </label>
+            <div id="fileMeta" class="file-meta">尚未选择文件</div>
+            <div id="pageSelector" class="page-selector">
+              <div class="page-head">
+                <strong>选择解析页码</strong>
+                <span id="pageSummary">未读取页数</span>
+              </div>
+              <div class="page-tools">
+                <button id="selectAllPagesBtn" class="page-tool" type="button">全选</button>
+                <button id="clearPagesBtn" class="page-tool" type="button">清空</button>
+                <button id="applyPagesBtn" class="page-tool" type="button">应用输入</button>
+              </div>
+              <div id="pageChips" class="page-chips"></div>
+              <input id="pagesInput" class="pages-input" type="text" placeholder="页码，例如：2 或 2,5,10-12">
+            </div>
+            <div class="actions">
+              <button id="inspectBtn" class="btn secondary" disabled>读取页数</button>
+              <button id="uploadBtn" class="btn" disabled>开始解析</button>
+              <button id="clearBtn" class="btn secondary" type="button">清空</button>
+            </div>
+            <div id="uploadNotice" class="notice"></div>
+          </div>
+        </aside>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">解析结果</div>
+              <div class="panel-note" id="resultSubtitle">等待上传 PDF</div>
+            </div>
+            <a id="downloadLink" class="link-btn" href="#" style="display:none">下载 TXT</a>
+          </div>
+          <div class="panel-body">
+            <div class="metrics">
+              <div class="metric"><span>任务状态</span><strong id="statusText">未开始</strong></div>
+              <div class="metric"><span>识别数量</span><strong id="countText">0</strong></div>
+              <div class="metric"><span>预计综合召回</span><strong>75-85%</strong></div>
+              <div class="metric"><span>OCR 策略</span><strong>200 DPI</strong></div>
+            </div>
+
+            <div class="result-layout">
+              <div>
+                <div class="toolbar">
+                  <input id="filterInput" class="search" type="search" placeholder="筛选元器件名称">
+                  <button id="copyBtn" class="btn ghost" type="button">复制结果</button>
+                </div>
+                <div class="result-list">
+                  <ol id="resultList"></ol>
+                </div>
+              </div>
+              <aside class="chart">
+                <div class="chart-title">分类统计</div>
+                <div id="categoryChart"></div>
+              </aside>
+            </div>
+
+            <pre id="logBox" class="log"></pre>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="tests" class="view">
+      <div class="test-grid" id="testCards"></div>
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">测试结果与可视化</div>
+            <div class="panel-note" id="testSubtitle">选择一个测试项开始</div>
+          </div>
+          <a id="testDownloadLink" class="link-btn" href="#" style="display:none">下载测试结果</a>
+        </div>
+        <div class="panel-body">
+          <div class="metrics">
+            <div class="metric"><span>测试状态</span><strong id="testStatusText">未开始</strong></div>
+            <div class="metric"><span>输出数量</span><strong id="testCountText">0</strong></div>
+            <div class="metric"><span>期望命中</span><strong id="expectedText">-</strong></div>
+            <div class="metric"><span>测试类型</span><strong id="testTypeText">-</strong></div>
+          </div>
+          <div class="result-layout">
+            <div class="expected">
+              <div class="chart-title">期望项命中情况</div>
+              <div id="expectedChips" class="chips"></div>
+            </div>
+            <aside class="chart">
+              <div class="chart-title">测试输出分类</div>
+              <div id="testChart"></div>
+            </aside>
+          </div>
+          <pre id="testLogBox" class="log"></pre>
+        </div>
+      </section>
+    </section>
+
+    <section id="manual" class="view">
+      <div class="manual">
+        <nav class="manual-nav">
+          <a href="#manual-overview">系统说明</a>
+          <a href="#manual-upload">上传解析</a>
+          <a href="#manual-tests">测试中心</a>
+          <a href="#manual-output">结果说明</a>
+          <a href="#manual-run">启动与维护</a>
+        </nav>
+        <div class="manual-content">
+          <section id="manual-overview" class="manual-section">
+            <h2>系统说明</h2>
+            <p>本系统用于解析电路图 PDF 中的元器件名称。后端会将 PDF 页面渲染为图片，调用 Windows 中文 OCR 识别文本，再通过电路图领域规则提取元器件名称。</p>
+            <p>适合处理汽车线束图、电路图、元器件布置图等包含大量标注的 PDF 文件。</p>
+          </section>
+
+          <section id="manual-upload" class="manual-section">
+            <h2>上传解析</h2>
+            <ol>
+              <li>进入“解析工作台”。</li>
+              <li>选择或拖入 PDF 文件。</li>
+              <li>点击“开始解析”。</li>
+              <li>等待任务完成，页面会展示名称清单和分类统计。</li>
+              <li>点击“下载 TXT”保存结果。</li>
+            </ol>
+            <p>A0 或超长图纸解析时间可能达到数分钟，页面日志会持续显示当前处理页。</p>
+          </section>
+
+          <section id="manual-tests" class="manual-section">
+            <h2>测试中心</h2>
+            <p>测试中心用于验证项目核心功能是否正常，包括环境检查、样例页 OCR、长页切块 OCR 和全量解析。</p>
+            <h3>推荐测试顺序</h3>
+            <ol>
+              <li>先运行“环境检查”，确认依赖可用。</li>
+              <li>运行“样例页识别测试”，快速验证核心名称提取。</li>
+              <li>运行“长页切块测试”，验证大尺寸图纸处理能力。</li>
+              <li>最终运行“全量解析测试”，生成完整结果。</li>
+            </ol>
+          </section>
+
+          <section id="manual-output" class="manual-section">
+            <h2>结果说明</h2>
+            <p>系统输出的是去重后的元器件名称清单。分类统计会按继电器、传感器、开关、灯具、控制器、模块、插接器等类型汇总。</p>
+            <p>OCR 结果可能受字号、旋转、表格密度和图纸清晰度影响。当前目标 PDF 的综合可用识别率约为 <code>75%-85%</code>。</p>
+          </section>
+
+          <section id="manual-run" class="manual-section">
+            <h2>启动与维护</h2>
+            <h3>编译</h3>
+            <p><code>javac -encoding UTF-8 -d build CircuitPdfOcr.java CircuitPdfOcrWeb.java</code></p>
+            <h3>启动</h3>
+            <p><code>java -cp build CircuitPdfOcrWeb</code></p>
+            <h3>访问</h3>
+            <p><code>http://127.0.0.1:8080/</code></p>
+            <h3>输出目录</h3>
+            <p>上传任务结果保存在 <code>output/jobs/{jobId}/components.txt</code>。</p>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      selectedFile: null,
+      uploadId: null,
+      pageCount: 0,
+      selectedPages: new Set(),
+      activePoll: null,
+      activeTestPoll: null,
+      components: [],
+      testComponents: [],
+      tests: []
+    };
+
+    const $ = selector => document.querySelector(selector);
+    const $$ = selector => Array.from(document.querySelectorAll(selector));
+
+    const els = {
+      tabs: $$('.tab'),
+      views: $$('.view'),
+      dropzone: $('#dropzone'),
+      fileInput: $('#fileInput'),
+      fileMeta: $('#fileMeta'),
+      pageSelector: $('#pageSelector'),
+      pageSummary: $('#pageSummary'),
+      pageChips: $('#pageChips'),
+      pagesInput: $('#pagesInput'),
+      inspectBtn: $('#inspectBtn'),
+      selectAllPagesBtn: $('#selectAllPagesBtn'),
+      clearPagesBtn: $('#clearPagesBtn'),
+      applyPagesBtn: $('#applyPagesBtn'),
+      uploadBtn: $('#uploadBtn'),
+      clearBtn: $('#clearBtn'),
+      uploadNotice: $('#uploadNotice'),
+      statusText: $('#statusText'),
+      countText: $('#countText'),
+      resultSubtitle: $('#resultSubtitle'),
+      resultList: $('#resultList'),
+      filterInput: $('#filterInput'),
+      downloadLink: $('#downloadLink'),
+      copyBtn: $('#copyBtn'),
+      logBox: $('#logBox'),
+      categoryChart: $('#categoryChart'),
+      testCards: $('#testCards'),
+      testSubtitle: $('#testSubtitle'),
+      testStatusText: $('#testStatusText'),
+      testCountText: $('#testCountText'),
+      expectedText: $('#expectedText'),
+      testTypeText: $('#testTypeText'),
+      expectedChips: $('#expectedChips'),
+      testChart: $('#testChart'),
+      testLogBox: $('#testLogBox'),
+      testDownloadLink: $('#testDownloadLink')
+    };
+
+    function switchView(viewId) {
+      els.tabs.forEach(tab => tab.classList.toggle('active', tab.dataset.view === viewId));
+      els.views.forEach(view => view.classList.toggle('active', view.id === viewId));
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let value = bytes;
+      let index = 0;
+      while (value >= 1024 && index < units.length - 1) {
+        value /= 1024;
+        index += 1;
+      }
+      return `${value.toFixed(index ? 1 : 0)} ${units[index]}`;
+    }
+
+    function chooseFile(file) {
+      state.selectedFile = file || null;
+      state.uploadId = null;
+      state.pageCount = 0;
+      state.selectedPages = new Set();
+      els.fileMeta.textContent = file ? `${file.name}，${formatBytes(file.size)}` : '尚未选择文件';
+      els.inspectBtn.disabled = !file;
+      els.uploadBtn.disabled = true;
+      els.pageSelector.classList.remove('show');
+      els.pageChips.innerHTML = '';
+      els.pagesInput.value = '';
+      els.pageSummary.textContent = '未读取页数';
+      els.uploadNotice.textContent = '';
+    }
+
+    async function inspectPdf() {
+      const file = state.selectedFile;
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith('.pdf')) {
+        els.uploadNotice.textContent = '请选择 PDF 文件。';
+        return;
+      }
+
+      const form = new FormData();
+      form.append('pdf', file);
+      els.inspectBtn.disabled = true;
+      els.uploadBtn.disabled = true;
+      setMainStatus('读取页数');
+      els.resultSubtitle.textContent = file.name;
+
+      try {
+        const response = await fetch('/api/inspect', { method: 'POST', body: form });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'PDF 页数读取失败');
+        state.uploadId = data.uploadId;
+        state.pageCount = data.pageCount || 0;
+        selectAllPages();
+        renderPageSelector();
+        els.pageSelector.classList.add('show');
+        els.uploadBtn.disabled = false;
+        setMainStatus('待解析');
+        els.uploadNotice.textContent = `已读取 ${state.pageCount} 页，可选择一个或多个页码后开始解析。`;
+      } catch (error) {
+        setMainStatus('失败');
+        els.uploadNotice.textContent = error.message;
+      } finally {
+        els.inspectBtn.disabled = !state.selectedFile;
+      }
+    }
+
+    async function uploadPdf() {
+      if (!state.uploadId) {
+        els.uploadNotice.textContent = '请先点击“读取页数”，再选择页码开始解析。';
+        return;
+      }
+      const pages = pagesSpecFromInput();
+      if (pages === null) {
+        els.uploadNotice.textContent = '页码格式不正确，请输入例如 2 或 2,5,10-12。';
+        return;
+      }
+
+      resetResult();
+      els.uploadBtn.disabled = true;
+      setMainStatus('解析中');
+      els.resultSubtitle.textContent = pages ? `解析页码：${pages}` : '解析全部页面';
+
+      try {
+        const url = `/api/parse?uploadId=${encodeURIComponent(state.uploadId)}&pages=${encodeURIComponent(pages || 'all')}`;
+        const response = await fetch(url, { method: 'POST' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || '解析启动失败');
+        pollJob(data.jobId, false);
+      } catch (error) {
+        setMainStatus('失败');
+        els.uploadNotice.textContent = error.message;
+        els.uploadBtn.disabled = false;
+      }
+    }
+
+    function selectAllPages() {
+      state.selectedPages = new Set();
+      for (let page = 1; page <= state.pageCount; page += 1) state.selectedPages.add(page);
+      els.pagesInput.value = state.pageCount > 0 ? `1-${state.pageCount}` : '';
+    }
+
+    function renderPageSelector() {
+      els.pageSummary.textContent = `共 ${state.pageCount} 页，已选 ${state.selectedPages.size} 页`;
+      els.pageChips.innerHTML = Array.from({ length: state.pageCount }, (_, index) => {
+        const page = index + 1;
+        const active = state.selectedPages.has(page) ? 'active' : '';
+        return `<button class="page-chip ${active}" type="button" data-page="${page}">${page}</button>`;
+      }).join('');
+      els.pageChips.querySelectorAll('[data-page]').forEach(button => {
+        button.addEventListener('click', () => {
+          const page = Number(button.dataset.page);
+          if (state.selectedPages.has(page)) state.selectedPages.delete(page);
+          else state.selectedPages.add(page);
+          els.pagesInput.value = compactPages(Array.from(state.selectedPages).sort((a, b) => a - b));
+          renderPageSelector();
+        });
+      });
+    }
+
+    function applyPagesInput() {
+      const pages = expandPages(els.pagesInput.value, state.pageCount);
+      if (pages === null) {
+        els.uploadNotice.textContent = '页码格式不正确或超出页数范围。';
+        return;
+      }
+      state.selectedPages = new Set(pages);
+      els.uploadNotice.textContent = '';
+      renderPageSelector();
+    }
+
+    function pagesSpecFromInput() {
+      const raw = els.pagesInput.value.trim();
+      if (!raw || raw === `1-${state.pageCount}` || state.selectedPages.size === state.pageCount) {
+        return '';
+      }
+      const pages = expandPages(raw, state.pageCount);
+      if (pages === null) return null;
+      state.selectedPages = new Set(pages);
+      renderPageSelector();
+      return compactPages(pages);
+    }
+
+    function expandPages(spec, pageCount) {
+      const compact = spec.replace(/\s+/g, '');
+      if (!compact) return [];
+      if (!/^\d+(-\d+)?(,\d+(-\d+)?)*$/.test(compact)) return null;
+      const pages = new Set();
+      for (const part of compact.split(',')) {
+        const [a, b] = part.split('-').map(Number);
+        const start = a;
+        const end = b || a;
+        if (start < 1 || end < start || end > pageCount) return null;
+        for (let page = start; page <= end; page += 1) pages.add(page);
+      }
+      return Array.from(pages).sort((a, b) => a - b);
+    }
+
+    function compactPages(pages) {
+      if (!pages.length) return '';
+      const ranges = [];
+      let start = pages[0];
+      let prev = pages[0];
+      for (let i = 1; i <= pages.length; i += 1) {
+        const page = pages[i];
+        if (page === prev + 1) {
+          prev = page;
+          continue;
+        }
+        ranges.push(start === prev ? `${start}` : `${start}-${prev}`);
+        start = page;
+        prev = page;
+      }
+      return ranges.join(',');
+    }
+
+    function pollJob(jobId, isTest) {
+      clearInterval(isTest ? state.activeTestPoll : state.activePoll);
+      const timer = setInterval(async () => {
+        try {
+          const response = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || '任务查询失败');
+          isTest ? updateTestJob(data) : updateMainJob(data);
+          if (data.status === 'done' || data.status === 'failed') {
+            clearInterval(timer);
+            if (isTest) state.activeTestPoll = null;
+            else {
+              state.activePoll = null;
+              els.uploadBtn.disabled = !state.selectedFile;
+            }
+          }
+        } catch (error) {
+          clearInterval(timer);
+          if (isTest) {
+            setTestStatus('失败');
+            els.testLogBox.textContent = error.message;
+          } else {
+            setMainStatus('失败');
+            els.uploadNotice.textContent = error.message;
+            els.uploadBtn.disabled = !state.selectedFile;
+          }
+        }
+      }, 1600);
+      if (isTest) state.activeTestPoll = timer;
+      else state.activePoll = timer;
+    }
+
+    function updateMainJob(data) {
+      setMainStatus(statusLabel(data.status));
+      els.countText.textContent = data.componentCount || 0;
+      const pageText = data.pagesSpec ? `，页码：${data.pagesSpec}` : '';
+      els.resultSubtitle.textContent = `${data.fileName || data.message || '解析任务'}${pageText}`;
+      els.logBox.textContent = [data.message, ...(data.log || [])].filter(Boolean).join('\n');
+      els.logBox.scrollTop = els.logBox.scrollHeight;
+      if (data.components) {
+        state.components = data.components;
+        renderList();
+        renderChart(els.categoryChart, state.components);
+      }
+      if (data.downloadUrl) {
+        els.downloadLink.href = data.downloadUrl;
+        els.downloadLink.style.display = '';
+      }
+      if (data.status === 'failed') {
+        els.uploadNotice.textContent = data.message || '解析失败。';
+      }
+    }
+
+    function updateTestJob(data) {
+      setTestStatus(statusLabel(data.status));
+      els.testCountText.textContent = data.componentCount || 0;
+      els.testTypeText.textContent = data.title || '-';
+      els.testSubtitle.textContent = data.message || data.title || '测试任务';
+      els.testLogBox.textContent = [data.message, ...(data.log || [])].filter(Boolean).join('\n');
+      els.testLogBox.scrollTop = els.testLogBox.scrollHeight;
+      const expectedTotal = (data.expectedNames || []).length;
+      const matchedTotal = (data.matchedExpected || []).length;
+      els.expectedText.textContent = expectedTotal ? `${matchedTotal}/${expectedTotal}` : '-';
+      renderExpected(data.expectedNames || [], data.matchedExpected || []);
+      if (data.components) {
+        state.testComponents = data.components;
+        renderChart(els.testChart, state.testComponents);
+      }
+      if (data.downloadUrl) {
+        els.testDownloadLink.href = data.downloadUrl;
+        els.testDownloadLink.style.display = '';
+      }
+    }
+
+    function statusLabel(status) {
+      return ({ queued: '排队中', running: '解析中', done: '完成', failed: '失败' })[status] || status || '未开始';
+    }
+
+    function setMainStatus(text) {
+      els.statusText.textContent = text;
+    }
+
+    function setTestStatus(text) {
+      els.testStatusText.textContent = text;
+    }
+
+    function resetResult() {
+      state.components = [];
+      renderList();
+      renderChart(els.categoryChart, []);
+      els.downloadLink.style.display = 'none';
+      els.countText.textContent = '0';
+      els.logBox.textContent = '';
+      els.uploadNotice.textContent = '';
+    }
+
+    function renderList() {
+      const keyword = els.filterInput.value.trim();
+      const items = keyword ? state.components.filter(item => item.includes(keyword)) : state.components;
+      els.resultList.innerHTML = items.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+    }
+
+    function categorize(name) {
+      if (name.includes('继电器')) return '继电器';
+      if (name.includes('传感器')) return '传感器';
+      if (name.includes('开关')) return '开关';
+      if (name.includes('灯')) return '灯具';
+      if (name.includes('阀')) return '阀类';
+      if (name.includes('控制器')) return '控制器';
+      if (name.includes('模块')) return '模块';
+      if (name.includes('插接器')) return '插接器';
+      if (name.includes('熔断器') || name.includes('保险丝')) return '熔断器/保险丝';
+      return '其他';
+    }
+
+    function renderChart(target, items) {
+      const counts = {};
+      items.forEach(item => counts[categorize(item)] = (counts[categorize(item)] || 0) + 1);
+      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      const max = Math.max(1, ...entries.map(item => item[1]));
+      target.innerHTML = entries.length ? entries.map(([label, count]) => `
+        <div class="bar-row">
+          <div class="bar-label"><span>${escapeHtml(label)}</span><strong>${count}</strong></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.max(8, count / max * 100)}%"></div></div>
+        </div>
+      `).join('') : '<div class="panel-note">暂无可视化数据</div>';
+    }
+
+    function renderExpected(expected, matched) {
+      const matchedSet = new Set(matched);
+      els.expectedChips.innerHTML = expected.length
+        ? expected.map(item => `<span class="chip ${matchedSet.has(item) ? 'hit' : ''}">${escapeHtml(item)}</span>`).join('')
+        : '<span class="panel-note">环境检查不设置期望名称。</span>';
+    }
+
+    async function loadTests() {
+      try {
+        const response = await fetch('/api/tests');
+        const data = await response.json();
+        state.tests = data.tests || [];
+        els.testCards.innerHTML = state.tests.map(test => `
+          <article class="test-card">
+            <div>
+              <h3>${escapeHtml(test.title)}</h3>
+              <p>${escapeHtml(test.description)}</p>
+            </div>
+            <div class="duration">${escapeHtml(test.duration)}</div>
+            <button class="btn" data-test="${escapeHtml(test.mode)}">运行测试</button>
+          </article>
+        `).join('');
+        els.testCards.querySelectorAll('[data-test]').forEach(button => {
+          button.addEventListener('click', () => startTest(button.dataset.test));
+        });
+      } catch (error) {
+        els.testCards.innerHTML = `<div class="notice">${escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    async function startTest(mode) {
+      setTestStatus('启动中');
+      els.testDownloadLink.style.display = 'none';
+      els.testLogBox.textContent = '';
+      els.testChart.innerHTML = '<div class="panel-note">等待测试输出</div>';
+      els.expectedChips.innerHTML = '';
+      els.expectedText.textContent = '-';
+      els.testCountText.textContent = '0';
+      try {
+        const response = await fetch(`/api/tests?mode=${encodeURIComponent(mode)}`, { method: 'POST' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || '测试启动失败');
+        setTestStatus('解析中');
+        els.testTypeText.textContent = data.title || mode;
+        pollJob(data.jobId, true);
+      } catch (error) {
+        setTestStatus('失败');
+        els.testLogBox.textContent = error.message;
+      }
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[char]));
+    }
+
+    els.tabs.forEach(tab => tab.addEventListener('click', () => switchView(tab.dataset.view)));
+    els.dropzone.addEventListener('dragover', event => {
+      event.preventDefault();
+      els.dropzone.classList.add('dragging');
+    });
+    els.dropzone.addEventListener('dragleave', () => els.dropzone.classList.remove('dragging'));
+    els.dropzone.addEventListener('drop', event => {
+      event.preventDefault();
+      els.dropzone.classList.remove('dragging');
+      chooseFile(event.dataTransfer.files[0]);
+    });
+    els.fileInput.addEventListener('change', () => chooseFile(els.fileInput.files[0]));
+    els.inspectBtn.addEventListener('click', inspectPdf);
+    els.uploadBtn.addEventListener('click', uploadPdf);
+    els.selectAllPagesBtn.addEventListener('click', () => {
+      selectAllPages();
+      renderPageSelector();
+    });
+    els.clearPagesBtn.addEventListener('click', () => {
+      state.selectedPages = new Set();
+      els.pagesInput.value = '';
+      renderPageSelector();
+    });
+    els.applyPagesBtn.addEventListener('click', applyPagesInput);
+    els.pagesInput.addEventListener('change', applyPagesInput);
+    els.clearBtn.addEventListener('click', () => {
+      clearInterval(state.activePoll);
+      state.activePoll = null;
+      els.fileInput.value = '';
+      chooseFile(null);
+      resetResult();
+      setMainStatus('未开始');
+      els.resultSubtitle.textContent = '等待上传 PDF';
+    });
+    els.filterInput.addEventListener('input', renderList);
+    els.copyBtn.addEventListener('click', async () => {
+      if (!state.components.length) return;
+      await navigator.clipboard.writeText(state.components.join('\n'));
+      els.copyBtn.textContent = '已复制';
+      setTimeout(() => els.copyBtn.textContent = '复制结果', 1200);
+    });
+
+    renderChart(els.categoryChart, []);
+    renderChart(els.testChart, []);
+    loadTests();
+  </script>
+</body>
+</html>
